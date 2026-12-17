@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eks-java-demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: eks-java-demo
+  template:
+    metadata:
+      labels:
+        app: eks-java-demo
+    spec:
+      containers:
+        - name: app
+          image: placeholder.invalid/eks-java-demo:initial
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 45
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eks-java-demo
+spec:
+  type: LoadBalancer
+  selector:
+    app: eks-java-demo
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP

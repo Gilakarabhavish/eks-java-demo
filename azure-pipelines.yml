@@ -1,0 +1,33 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+# Define AWS_REGION, ECR_REPOSITORY, EKS_CLUSTER_NAME, K8S_NAMESPACE
+# as pipeline variables. Create the AWS service connection described in README.
+steps:
+  - checkout: self
+  - task: AWSShellScript@1
+    displayName: Build, push and deploy
+    inputs:
+      awsCredentials: 'aws-eks-deploy'
+      regionName: '$(AWS_REGION)'
+      scriptType: inline
+      inlineScript: |
+        set -euo pipefail
+        REGION='$(AWS_REGION)'
+        REPO='$(ECR_REPOSITORY)'
+        CLUSTER='$(EKS_CLUSTER_NAME)'
+        NAMESPACE='$(K8S_NAMESPACE)'
+        ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+        REGISTRY="${ACCOUNT_ID}.dkr.ecr.${REGION}.amazonaws.com"
+        IMAGE="${REGISTRY}/${REPO}:$(Build.SourceVersion)"
+        aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+        docker build -t "$IMAGE" .
+        docker push "$IMAGE"
+        aws eks update-kubeconfig --region "$REGION" --name "$CLUSTER"
+        sed "s|placeholder.invalid/eks-java-demo:initial|$IMAGE|g" k8s/deployment.yaml | kubectl -n "$NAMESPACE" apply -f -
+        kubectl -n "$NAMESPACE" rollout status deployment/eks-java-demo --timeout=300s

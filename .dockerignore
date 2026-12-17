@@ -1,0 +1,6 @@
+.git
+target
+README.md
+.github
+k8s
+azure-pipelines.yml
