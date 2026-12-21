@@ -1,0 +1,51 @@
+```yaml
+name: Deploy Existing ECR Image to EKS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
+      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE }}
+      ECR_IMAGE: 031592168678.dkr.ecr.us-east-1.amazonaws.com/eks-java-demo:v1
+
+    steps:
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig \
+            --region "$AWS_REGION" \
+            --name "$EKS_CLUSTER_NAME"
+
+      - name: Deploy existing ECR image
+        run: |
+          kubectl set image deployment/eks-java-demo \
+            app="$ECR_IMAGE" \
+            -n "$K8S_NAMESPACE"
+
+      - name: Verify deployment rollout
+        run: |
+          kubectl rollout status deployment/eks-java-demo \
+            -n "$K8S_NAMESPACE" \
+            --timeout=180s
+
+      - name: Verify running pods
+        run: |
+          kubectl get pods \
+            -n "$K8S_NAMESPACE" \
+            -o wide
+```
